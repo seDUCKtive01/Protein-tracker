@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Protein Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            950: '#0a0f1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js for Interactive Graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background-color: #0b1120;
+            color: #f8fafc;
+        }
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* Smooth transitions for progress ring */
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.3s ease;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Main Container -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- Header -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800/80">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <i data-lucide="flame" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Protein Tracker</h1>
+                    <p class="text-xs sm:text-sm text-slate-400">Daily intake, weekly trends & monthly analytics</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <!-- Sync Status Badge -->
+                <div id="syncStatus" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700/60">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="syncDot"></span>
+                    <span id="syncText">Connecting...</span>
+                </div>
+
+                <!-- Edit Goal Button -->
+                <button onclick="openGoalModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                    <i data-lucide="target" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Goal: <strong id="headerGoalValue" class="text-white">100g</strong></span>
+                </button>
+
+                <!-- Export CSV Button -->
+                <button onclick="exportCSV()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95" title="Export all logged entries to CSV">
+                    <i data-lucide="download" class="w-4 h-4 text-sky-400"></i>
+                    <span class="hidden sm:inline">Export CSV</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center gap-1.5 sm:gap-2 p-1.5 mt-6 bg-slate-900/90 border border-slate-800 rounded-2xl w-full sm:w-fit">
+            <button data-tab="daily" onclick="switchTab('daily')" class="tab-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition bg-emerald-500 text-slate-950 shadow-sm">
+                <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                <span>Daily Log</span>
+            </button>
+            <button data-tab="weekly" onclick="switchTab('weekly')" class="tab-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition text-slate-400 hover:text-white hover:bg-slate-800/60">
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                <span>Weekly</span>
+            </button>
+            <button data-tab="monthly" onclick="switchTab('monthly')" class="tab-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition text-slate-400 hover:text-white hover:bg-slate-800/60">
+                <i data-lucide="trending-up" class="w-4 h-4"></i>
+                <span>Monthly</span>
+            </button>
+        </nav>
+
+        <!-- ==================== TAB 1: DAILY LOG ==================== -->
+        <main id="tab-daily" class="tab-content mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Column: Today's Progress Ring + Quick Add Form -->
+            <div class="lg:col-span-5 space-y-6">
+
+                <!-- Progress Ring Card -->
+                <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="text-base font-semibold text-white">Progress</h2>
+                            <p id="selectedDateLabel" class="text-xs text-slate-400">Today</p>
+                        </div>
+                        <input type="date" id="viewDatePicker" onchange="handleViewDateChange(this.value)" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row lg:flex-col items-center gap-6 py-2">
+                        <!-- SVG Progress Ring -->
+                        <div class="relative w-44 h-44 flex items-center justify-center shrink-0">
+                            <svg class="w-full h-full" viewBox="0 0 180 180">
+                                <circle cx="90" cy="90" r="76" stroke="#1e293b" stroke-width="14" fill="transparent" />
+                                <circle id="progressRingCircle" class="progress-ring-circle" cx="90" cy="90" r="76" stroke="#10b981" stroke-width="14" stroke-linecap="round" fill="transparent" stroke-dasharray="477.52" stroke-dashoffset="477.52" />
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                                <span id="ringTotalGrams" class="text-4xl font-extrabold text-white tracking-tight">0g</span>
+                                <span id="ringGoalText" class="text-xs font-medium text-slate-400 mt-0.5">of 100g goal</span>
+                                <span id="ringPercentBadge" class="mt-2 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300">0%</span>
+                            </div>
+                        </div>
+
+                        <!-- Remaining / Status Summary -->
+                        <div class="w-full grid grid-cols-2 gap-3">
+                            <div class="bg-slate-800/60 border border-slate-700/50 rounded-2xl p-3.5 text-center">
+                                <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Remaining</p>
+                                <p id="remainingGrams" class="text-xl font-bold text-white mt-1">100g</p>
+                            </div>
+                            <div class="bg-slate-800/60 border border-slate-700/50 rounded-2xl p-3.5 text-center">
+                                <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Status</p>
+                                <p id="dailyStatusText" class="text-xl font-bold text-rose-400 mt-1">Under</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Quick Add Entry Form Card -->
+                <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 id="formTitle" class="text-base font-semibold text-white flex items-center gap-2">
+                            <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i>
+                            Add Protein Entry
+                        </h2>
+                        <button id="cancelEditBtn" onclick="cancelEdit()" class="hidden text-xs text-slate-400 hover:text-white underline">Cancel Edit</button>
+                    </div>
+
+                    <!-- Quick-Add Staples -->
+                    <div class="mb-5">
+                        <p class="text-xs font-medium text-slate-400 mb-2">Quick-add staples:</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="quickAdd('Whey Protein Scoop', 25, 'Snack')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition active:scale-95">
+                                +1 Scoop Whey (25g)
+                            </button>
+                            <button type="button" onclick="quickAdd('2 Large Eggs', 12, 'Breakfast')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition active:scale-95">
+                                +2 Eggs (12g)
+                            </button>
+                            <button type="button" onclick="quickAdd('Chicken Breast (100g)', 31, 'Lunch')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 transition active:scale-95">
+                                +Chicken (31g)
+                            </button>
+                            <button type="button" onclick="quickAdd('Greek Yogurt Cup', 17, 'Snack')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 transition active:scale-95">
+                                +Greek Yogurt (17g)
+                            </button>
+                            <button type="button" onclick="quickAdd('Banana / Dates Snack', 3, 'Snack')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95">
+                                +Banana/Dates (3g)
+                            </button>
+                        </div>
+                    </div>
+
+                    <form id="entryForm" onsubmit="handleEntrySubmit(event)" class="space-y-4">
+                        <input type="hidden" id="editEntryId" value="">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1.5">Food / Meal Name</label>
+                            <input type="text" id="foodName" required placeholder="e.g., Chicken Breast, Protein Shake" class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-300 mb-1.5">Protein (grams)</label>
+                                <input type="number" id="proteinGrams" required min="0.5" max="500" step="0.5" placeholder="e.g., 30" class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-300 mb-1.5">Category</label>
+                                <select id="mealCategory" class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent">
+                                    <option value="Breakfast">Breakfast</option>
+                                    <option value="Lunch">Lunch</option>
+                                    <option value="Dinner">Dinner</option>
+                                    <option value="Snack">Snack</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1.5">Date</label>
+                            <input type="date" id="entryDate" required class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent">
+                        </div>
+
+                        <button type="submit" id="submitBtn" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20 active:scale-[0.98]">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Log Protein</span>
+                        </button>
+                    </form>
+                </section>
+            </div>
+
+            <!-- Right Column: Today's Logged Food List -->
+            <div class="lg:col-span-7">
+                <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl h-full flex flex-col">
+                    <div class="flex items-center justify-between mb-5">
+                        <div>
+                            <h2 class="text-base font-semibold text-white">Logged Meals</h2>
+                            <p id="entriesCountLabel" class="text-xs text-slate-400">0 items logged</p>
+                        </div>
+                        <div class="text-right">
+                            <span id="listTotalBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                0g total
+                            </span>
+                        </div>
+                    </div>
+
+                    <div id="entriesList" class="space-y-3 flex-1 overflow-y-auto max-h-[640px] pr-1">
+                        <!-- Dynamically rendered entries -->
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <!-- ==================== TAB 2: WEEKLY SUMMARY ==================== -->
+        <main id="tab-weekly" class="tab-content hidden mt-6 space-y-6">
+            <!-- Week Range Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 border border-slate-800 rounded-2xl px-5 py-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white">Weekly Summary</h2>
+                    <p id="weeklyRangeLabel" class="text-xs text-slate-400">Last 7 days</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="shiftWeek(-1)" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="shiftWeek(0)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        This Week
+                    </button>
+                    <button onclick="shiftWeek(1)" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Weekly Stats Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+                    <p class="text-xs font-medium text-slate-400">Avg Daily Protein</p>
+                    <p id="weekAvg" class="text-2xl sm:text-3xl font-extrabold text-white mt-1.5">0g</p>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+                    <p class="text-xs font-medium text-slate-400">Highest Day</p>
+                    <p id="weekMax" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1.5">0g</p>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+                    <p class="text-xs font-medium text-slate-400">Days Goal Hit</p>
+                    <p id="weekDaysHit" class="text-2xl sm:text-3xl font-extrabold text-sky-400 mt-1.5">0 / 7</p>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+                    <p class="text-xs font-medium text-slate-400">Total Protein</p>
+                    <p id="weekTotal" class="text-2xl sm:text-3xl font-extrabold text-white mt-1.5">0g</p>
+                </div>
+            </div>
+
+            <!-- Weekly Chart -->
+            <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-semibold text-white">Daily Protein Intake (7-Day Bar Chart)</h3>
+                    <span class="text-xs text-slate-400 flex items-center gap-1.5">
+                        <span class="w-4 border-t-2 border-dashed border-amber-400 inline-block"></span>
+                        Daily Goal
+                    </span>
+                </div>
+                <div class="h-72 w-full">
+                    <canvas id="weeklyChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Weekly Summary Table -->
+            <section class="bg-slate-900/80 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+                <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-white">Weekly Breakdown Table</h3>
+                    <span class="text-xs text-slate-400">Click column headers to sort</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-800/50 text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                                <th class="px-6 py-3.5 cursor-pointer hover:text-white" onclick="sortTable('weekly', 'date')">Date ↕</th>
+                                <th class="px-6 py-3.5">Day</th>
+                                <th class="px-6 py-3.5 cursor-pointer hover:text-white" onclick="sortTable('weekly', 'total')">Total Protein ↕</th>
+                                <th class="px-6 py-3.5">Goal Status</th>
+                                <th class="px-6 py-3.5 cursor-pointer hover:text-white" onclick="sortTable('weekly', 'count')">Meals ↕</th>
+                            </tr>
+                        </thead>
+                        <tbody id="weeklyTableBody" class="divide-y divide-slate-800/80 text-sm">
+                            <!-- Dynamically populated -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <!-- ==================== TAB 3: MONTHLY SUMMARY ==================== -->
+        <main id="tab-monthly" class="tab-content hidden mt-6 space-y-6">
+            <!-- Month Selector Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 border border-slate-800 rounded-2xl px-5 py-4">
+                <div>
+                    <h2 id="monthlyTitle" class="text-lg font-bold text-white">Monthly Summary</h2>
+                    <p class="text-xs text-slate-400">Full month trend & daily protein log</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="shiftMonth(-1)" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <input type="month" id="monthPicker" onchange="handleMonthChange(this.value)" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button onclick="shiftMonth(1)" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Monthly Stats Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+                    <p class="text-xs font-medium text-slate-400">Avg Daily Protein</p>
+                    <p id="monthAvg" class="text-2xl sm:text-3xl font-extrabold text-white mt-1.5">0g</p>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+                    <p class="text-xs font-medium text-slate-400">Highest Day</p>
+                    <p id="monthMax" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1.5">0g</p>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+                    <p class="text-xs font-medium text-slate-400">Days Goal Hit</p>
+                    <p id="monthDaysHit" class="text-2xl sm:text-3xl font-extrabold text-sky-400 mt-1.5">0</p>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+                    <p class="text-xs font-medium text-slate-400">Total Protein</p>
+                    <p id="monthTotal" class="text-2xl sm:text-3xl font-extrabold text-white mt-1.5">0g</p>
+                </div>
+            </div>
+
+            <!-- Monthly Chart -->
+            <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-semibold text-white">Monthly Protein Trend</h3>
+                    <span class="text-xs text-slate-400 flex items-center gap-1.5">
+                        <span class="w-4 border-t-2 border-dashed border-amber-400 inline-block"></span>
+                        Daily Goal
+                    </span>
+                </div>
+                <div class="h-72 w-full">
+                    <canvas id="monthlyChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Monthly Summary Table -->
+            <section class="bg-slate-900/80 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+                <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-white">Monthly Breakdown Table</h3>
+                    <span class="text-xs text-slate-400">Click column headers to sort</span>
+                </div>
+                <div class="overflow-x-auto max-h-[480px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sticky top-0 bg-slate-800 z-10">
+                            <tr class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                                <th class="px-6 py-3.5 cursor-pointer hover:text-white" onclick="sortTable('monthly', 'date')">Date ↕</th>
+                                <th class="px-6 py-3.5">Day</th>
+                                <th class="px-6 py-3.5 cursor-pointer hover:text-white" onclick="sortTable('monthly', 'total')">Total Protein ↕</th>
+                                <th class="px-6 py-3.5">Goal Status</th>
+                                <th class="px-6 py-3.5 cursor-pointer hover:text-white" onclick="sortTable('monthly', 'count')">Meals ↕</th>
+                            </tr>
+                        </thead>
+                        <tbody id="monthlyTableBody" class="divide-y divide-slate-800/80 text-sm">
+                            <!-- Dynamically populated -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== GOAL SETTINGS MODAL ==================== -->
+    <div id="goalModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="target" class="w-5 h-5 text-emerald-400"></i>
+                    Daily Protein Goal
+                </h3>
+                <button onclick="closeGoalModal()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-400 mb-4">Set your target daily protein intake in grams. Your progress ring, charts, and goal statuses will update automatically.</p>
+
+            <div class="flex flex-wrap gap-2 mb-4">
+                <button type="button" onclick="setGoalPreset(60)" class="px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">60g</button>
+                <button type="button" onclick="setGoalPreset(80)" class="px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">80g</button>
+                <button type="button" onclick="setGoalPreset(100)" class="px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">100g</button>
+                <button type="button" onclick="setGoalPreset(120)" class="px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">120g</button>
+                <button type="button" onclick="setGoalPreset(150)" class="px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">150g</button>
+            </div>
+
+            <div class="mb-5">
+                <label class="block text-xs font-medium text-slate-300 mb-1.5">Target (grams / day)</label>
+                <input type="number" id="goalInput" min="10" max="500" step="1" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="closeGoalModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition">Cancel</button>
+                <button onclick="saveGoal()" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition">Save Goal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== DELETE CONFIRM MODAL ==================== -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl">
+            <h3 class="text-base font-bold text-white mb-2">Delete Entry?</h3>
+            <p class="text-xs text-slate-400 mb-5">Are you sure you want to remove this logged item? This cannot be undone.</p>
+            <div class="flex gap-2">
+                <button onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition">Cancel</button>
+                <button onclick="confirmDelete()" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-sm font-bold transition">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-800 border border-slate-700 text-white text-sm font-medium shadow-2xl">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastMessage">Saved!</span>
+    </div>
+
+    <!-- ==================== FIREBASE & APP LOGIC ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            addDoc,
+            updateDoc,
+            deleteDoc,
+            onSnapshot,
+            collection
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ---- Global App State ----
+        let db = null;
+        let auth = null;
+        let userId = null;
+        let appId = typeof __app_id !== 'undefined' ? __app_id : 'protein-tracker-app';
+
+        let allEntries = []; // [{ id, name, protein, category, date, timestamp }]
+        let dailyGoal = 100;
+        let currentTab = 'daily';
+        let selectedDate = getTodayStr();
+        let weekOffset = 0; // 0 = ending today (last 7 days)
+        let selectedMonth = selectedDate.slice(0, 7); // YYYY-MM
+        let pendingDeleteId = null;
+
+        let weeklyChartInstance = null;
+        let monthlyChartInstance = null;
+
+        const tableSort = {
+            weekly: { key: 'date', dir: 'desc' },
+            monthly: { key: 'date', dir: 'desc' }
+        };
+
+        // ---- Helper Functions ----
+        function getTodayStr() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offset).toISOString().split('T')[0];
+        }
+
+        function formatDateReadable(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+        }
+
+        function getDayOfWeek(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            return dt.toLocaleDateString('en-US', { weekday: 'long' });
+        }
+
+        function getGoalStatus(total) {
+            if (total >= dailyGoal) {
+                return { label: 'Hit', colorClass: 'text-emerald-400', badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', barColor: '#10b981' };
+            } else if (total >= dailyGoal * 0.8) {
+                return { label: 'Close', colorClass: 'text-amber-400', badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30', barColor: '#f59e0b' };
+            } else {
+                return { label: 'Under', colorClass: 'text-rose-400', badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30', barColor: '#f43f5e' };
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2500);
+        }
+
+        function setSyncStatus(state, text) {
+            const dot = document.getElementById('syncDot');
+            const label = document.getElementById('syncText');
+            label.textContent = text;
+            dot.className = 'w-2 h-2 rounded-full ' + (
+                state === 'ok' ? 'bg-emerald-400' :
+                state === 'err' ? 'bg-rose-400' : 'bg-amber-400 animate-pulse'
+            );
+        }
+
+        // ---- Firebase Initialization ----
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    setSyncStatus('err', 'Offline Mode');
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                if (!auth.currentUser) {
+                    setSyncStatus('err', 'Auth Required');
+                    return;
+                }
+
+                userId = auth.currentUser.uid;
+                setSyncStatus('ok', 'Synced');
+                subscribeToData();
+            } catch (err) {
+                console.error("Firebase init error:", err);
+                setSyncStatus('err', 'Sync Unavailable');
+            }
+        }
+
+        function subscribeToData() {
+            if (!userId || !db) return;
+
+            // Listen to user's protein entries
+            const entriesRef = collection(db, 'artifacts', appId, 'users', userId, 'proteinEntries');
+            onSnapshot(entriesRef, (snapshot) => {
+                allEntries = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderAll();
+            }, (error) => {
+                console.error("Error fetching entries:", error);
+                setSyncStatus('err', 'Sync Error');
+            });
+
+            // Listen to user's settings (dailyGoal)
+            const settingsRef = doc(db, 'artifacts', appId, 'users', userId, 'settings', 'preferences');
+            onSnapshot(settingsRef, (docSnap) => {
+                if (docSnap.exists() && typeof docSnap.data().dailyGoal === 'number') {
+                    dailyGoal = docSnap.data().dailyGoal;
+                }
+                document.getElementById('headerGoalValue').textContent = `${dailyGoal}g`;
+                renderAll();
+            }, (error) => {
+                console.error("Error fetching settings:", error);
+            });
+        }
+
+        // ---- CRUD Operations ----
+        async function saveEntry(entryObj, editId = null) {
+            if (db && userId) {
+                try {
+                    if (editId) {
+                        const ref = doc(db, 'artifacts', appId, 'users', userId, 'proteinEntries', editId);
+                        await updateDoc(ref, entryObj);
+                        showToast('Entry updated!');
+                    } else {
+                        const ref = collection(db, 'artifacts', appId, 'users', userId, 'proteinEntries');
+                        await addDoc(ref, entryObj);
+                        showToast(`Logged +${entryObj.protein}g protein!`);
+                    }
+                } catch (err) {
+                    console.error("Save error:", err);
+                    showToast('Failed to save entry.');
+                }
+            } else {
+                // Fallback in-memory session
+                if (editId) {
+                    const idx = allEntries.findIndex(e => e.id === editId);
+                    if (idx !== -1) allEntries[idx] = { id: editId, ...entryObj };
+                    showToast('Entry updated!');
+                } else {
+                    allEntries.push({ id: crypto.randomUUID(), ...entryObj });
+                    showToast(`Logged +${entryObj.protein}g protein!`);
+                }
+                renderAll();
+            }
+        }
+
+        async function removeEntry(id) {
+            if (db && userId) {
+                try {
+                    const ref = doc(db, 'artifacts', appId, 'users', userId, 'proteinEntries', id);
+                    await deleteDoc(ref);
+                    showToast('Entry deleted.');
+                } catch (err) {
+                    console.error("Delete error:", err);
+                    showToast('Failed to delete.');
+                }
+            } else {
+                allEntries = allEntries.filter(e => e.id !== id);
+                renderAll();
+                showToast('Entry deleted.');
+            }
+        }
+
+        async function persistGoal(newGoal) {
+            dailyGoal = newGoal;
+            document.getElementById('headerGoalValue').textContent = `${dailyGoal}g`;
+            if (db && userId) {
+                try {
+                    const settingsRef = doc(db, 'artifacts', appId, 'users', userId, 'settings', 'preferences');
+                    await setDoc(settingsRef, { dailyGoal: newGoal }, { merge: true });
+                } catch (err) {
+                    console.error("Goal save error:", err);
+                }
+            }
+            renderAll();
+            showToast(`Daily goal set to ${dailyGoal}g`);
+        }
+
+        // ---- Rendering Functions ----
+        function renderAll() {
+            renderDaily();
+            if (currentTab === 'weekly') renderWeekly();
+            if (currentTab === 'monthly') renderMonthly();
+        }
+
+        function renderDaily() {
+            const todayStr = getTodayStr();
+            document.getElementById('viewDatePicker').value = selectedDate;
+            document.getElementById('selectedDateLabel').textContent =
+                selectedDate === todayStr ? `Today · ${formatDateReadable(selectedDate)}` : formatDateReadable(selectedDate);
+
+            const dayEntries = allEntries
+                .filter(e => e.date === selectedDate)
+                .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+            const total = dayEntries.reduce((sum, e) => sum + Number(e.protein || 0), 0);
+            const roundedTotal = Math.round(total * 10) / 10;
+            const remaining = Math.max(0, Math.round((dailyGoal - total) * 10) / 10);
+            const pct = dailyGoal > 0 ? Math.min(100, Math.round((total / dailyGoal) * 100)) : 0;
+            const status = getGoalStatus(total);
+
+            // Progress Ring SVG
+            const circumference = 2 * Math.PI * 76; // ~477.52
+            const offset = circumference - (pct / 100) * circumference;
+            const ring = document.getElementById('progressRingCircle');
+            ring.style.strokeDashoffset = offset;
+            ring.style.stroke = status.barColor;
+
+            document.getElementById('ringTotalGrams').textContent = `${roundedTotal}g`;
+            document.getElementById('ringGoalText').textContent = `of ${dailyGoal}g goal`;
+            const pctBadge = document.getElementById('ringPercentBadge');
+            pctBadge.textContent = `${pct}%`;
+            pctBadge.className = `mt-2 px-2.5 py-0.5 rounded-full text-xs font-bold border ${status.badgeClass}`;
+
+            document.getElementById('remainingGrams').textContent = remaining === 0 ? 'Done!' : `${remaining}g`;
+            const statusEl = document.getElementById('dailyStatusText');
+            statusEl.textContent = status.label;
+            statusEl.className = `text-xl font-bold mt-1 ${status.colorClass}`;
+
+            // Entries List
+            document.getElementById('entriesCountLabel').textContent = `${dayEntries.length} ${dayEntries.length === 1 ? 'item' : 'items'} logged`;
+            document.getElementById('listTotalBadge').textContent = `${roundedTotal}g total`;
+
+            const listEl = document.getElementById('entriesList');
+            if (dayEntries.length === 0) {
+                listEl.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-14 text-center border-2 border-dashed border-slate-800 rounded-2xl">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-800/80 flex items-center justify-center mb-3">
+                            <i data-lucide="utensils" class="w-6 h-6 text-slate-500"></i>
+                        </div>
+                        <p class="text-sm font-medium text-slate-300">No meals logged for this day yet</p>
+                        <p class="text-xs text-slate-500 mt-1">Use the form or quick-add buttons to log your protein.</p>
+                    </div>
+                `;
+            } else {
+                const catColors = {
+                    Breakfast: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+                    Lunch: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+                    Dinner: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+                    Snack: 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+                };
+                listEl.innerHTML = dayEntries.map(entry => {
+                    const timeStr = entry.timestamp
+                        ? new Date(entry.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        : '';
+                    const badgeStyle = catColors[entry.category] || 'bg-slate-800 text-slate-300 border-slate-700';
+                    return `
+                        <div class="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-800/50 hover:bg-slate-800/90 border border-slate-700/50 transition">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <p class="text-sm font-semibold text-white truncate">${escapeHtml(entry.name)}</p>
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold border ${badgeStyle}">${entry.category || 'Meal'}</span>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-1">${timeStr ? `Logged at ${timeStr}` : entry.date}</p>
+                            </div>
+                            <div class="flex items-center gap-3 shrink-0">
+                                <span class="text-lg font-extrabold text-emerald-400">${entry.protein}g</span>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="startEdit('${entry.id}')" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition" title="Edit">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="openDeleteModal('${entry.id}')" class="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition" title="Delete">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function getWeeklyDates() {
+            const dates = [];
+            const end = new Date();
+            end.setDate(end.getDate() + weekOffset * 7);
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(end);
+                d.setDate(end.getDate() - i);
+                const offset = d.getTimezoneOffset() * 60000;
+                dates.push(new Date(d.getTime() - offset).toISOString().split('T')[0]);
+            }
+            return dates;
+        }
+
+        function aggregateByDates(dateList) {
+            return dateList.map(date => {
+                const items = allEntries.filter(e => e.date === date);
+                const total = Math.round(items.reduce((s, e) => s + Number(e.protein || 0), 0) * 10) / 10;
+                return {
+                    date,
+                    day: getDayOfWeek(date),
+                    total,
+                    count: items.length,
+                    status: getGoalStatus(total)
+                };
+            });
+        }
+
+        function renderWeekly() {
+            const dates = getWeeklyDates();
+            const rows = aggregateByDates(dates);
+
+            document.getElementById('weeklyRangeLabel').textContent =
+                `${formatDateReadable(dates[0])} — ${formatDateReadable(dates[6])}`;
+
+            // Stats
+            const totalSum = Math.round(rows.reduce((s, r) => s + r.total, 0) * 10) / 10;
+            const avg = Math.round((totalSum / 7) * 10) / 10;
+            const max = rows.reduce((m, r) => Math.max(m, r.total), 0);
+            const daysHit = rows.filter(r => r.total >= dailyGoal).length;
+
+            document.getElementById('weekAvg').textContent = `${avg}g`;
+            document.getElementById('weekMax').textContent = `${max}g`;
+            document.getElementById('weekDaysHit').textContent = `${daysHit} / 7`;
+            document.getElementById('weekTotal').textContent = `${totalSum}g`;
+
+            // Chart
+            const ctx = document.getElementById('weeklyChart').getContext('2d');
+            if (weeklyChartInstance) weeklyChartInstance.destroy();
+            weeklyChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: rows.map(r => r.day.slice(0, 3) + ' ' + r.date.slice(5)),
+                    datasets: [
+                        {
+                            label: 'Protein (g)',
+                            data: rows.map(r => r.total),
+                            backgroundColor: rows.map(r => r.status.barColor),
+                            borderRadius: 8,
+                            maxBarThickness: 48
+                        },
+                        {
+                            label: `Goal (${dailyGoal}g)`,
+                            type: 'line',
+                            data: rows.map(() => dailyGoal),
+                            borderColor: '#f59e0b',
+                            borderWidth: 2,
+                            borderDash: [6, 6],
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            titleColor: '#f8fafc',
+                            bodyColor: '#cbd5e1',
+                            padding: 10
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8', font: { size: 11 } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            suggestedMax: Math.max(dailyGoal + 20, max + 10),
+                            grid: { color: 'rgba(51, 65, 85, 0.4)' },
+                            ticks: { color: '#94a3b8', callback: v => `${v}g` }
+                        }
+                    }
+                }
+            });
+
+            renderSummaryTable('weeklyTableBody', rows, tableSort.weekly);
+        }
+
+        function getMonthDates(ym) {
+            const [y, m] = ym.split('-').map(Number);
+            const daysInMonth = new Date(y, m, 0).getDate();
+            const list = [];
+            for (let d = 1; d <= daysInMonth; d++) {
+                list.push(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+            }
+            return list;
+        }
+
+        function renderMonthly() {
+            document.getElementById('monthPicker').value = selectedMonth;
+            const [y, m] = selectedMonth.split('-').map(Number);
+            const monthName = new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            document.getElementById('monthlyTitle').textContent = `${monthName} Summary`;
+
+            const dates = getMonthDates(selectedMonth);
+            const rows = aggregateByDates(dates);
+
+            const loggedDays = rows.filter(r => r.count > 0);
+            const totalSum = Math.round(rows.reduce((s, r) => s + r.total, 0) * 10) / 10;
+            const avg = loggedDays.length > 0 ? Math.round((totalSum / loggedDays.length) * 10) / 10 : 0;
+            const max = rows.reduce((mx, r) => Math.max(mx, r.total), 0);
+            const daysHit = rows.filter(r => r.total >= dailyGoal).length;
+
+            document.getElementById('monthAvg').textContent = `${avg}g`;
+            document.getElementById('monthMax').textContent = `${max}g`;
+            document.getElementById('monthDaysHit').textContent = `${daysHit} days`;
+            document.getElementById('monthTotal').textContent = `${totalSum}g`;
+
+            const ctx = document.getElementById('monthlyChart').getContext('2d');
+            if (monthlyChartInstance) monthlyChartInstance.destroy();
+            monthlyChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: rows.map(r => r.date.slice(8)),
+                    datasets: [
+                        {
+                            label: 'Protein (g)',
+                            data: rows.map(r => r.total),
+                            backgroundColor: rows.map(r => r.total === 0 ? '#1e293b' : r.status.barColor),
+                            borderRadius: 4
+                        },
+                        {
+                            label: `Goal (${dailyGoal}g)`,
+                            type: 'line',
+                            data: rows.map(() => dailyGoal),
+                            borderColor: '#f59e0b',
+                            borderWidth: 2,
+                            borderDash: [6, 6],
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            titleColor: '#f8fafc',
+                            bodyColor: '#cbd5e1',
+                            callbacks: {
+                                title: (items) => `${monthName.split(' ')[0]} ${items[0].label}, ${y}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8', font: { size: 10 } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            suggestedMax: Math.max(dailyGoal + 20, max + 10),
+                            grid: { color: 'rgba(51, 65, 85, 0.4)' },
+                            ticks: { color: '#94a3b8', callback: v => `${v}g` }
+                        }
+                    }
+                }
+            });
+
+            renderSummaryTable('monthlyTableBody', rows, tableSort.monthly);
+        }
+
+        function renderSummaryTable(tbodyId, rows, sortState) {
+            const sorted = [...rows].sort((a, b) => {
+                let valA = a[sortState.key];
+                let valB = b[sortState.key];
+                if (typeof valA === 'string') {
+                    return sortState.dir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+                }
+                return sortState.dir === 'asc' ? valA - valB : valB - valA;
+            });
+
+            const tbody = document.getElementById(tbodyId);
+            tbody.innerHTML = sorted.map(r => `
+                <tr class="hover:bg-slate-800/40 transition cursor-pointer" onclick="jumpToDate('${r.date}')">
+                    <td class="px-6 py-3.5 font-medium text-white">${r.date}</td>
+                    <td class="px-6 py-3.5 text-slate-400">${r.day}</td>
+                    <td class="px-6 py-3.5 font-bold ${r.total >= dailyGoal ? 'text-emerald-400' : 'text-white'}">${r.total}g</td>
+                    <td class="px-6 py-3.5">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${r.status.badgeClass}">
+                            ${r.count === 0 ? 'No Data' : r.status.label}
+                        </span>
+                    </td>
+                    <td class="px-6 py-3.5 text-slate-300">${r.count}</td>
+                </tr>
+            `).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        // ---- Global Window Handlers ----
+        window.switchTab = function(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.dataset.tab === tab) {
+                    btn.className = 'tab-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition bg-emerald-500 text-slate-950 shadow-sm';
+                } else {
+                    btn.className = 'tab-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition text-slate-400 hover:text-white hover:bg-slate-800/60';
+                }
+            });
+
+            if (tab === 'weekly') renderWeekly();
+            if (tab === 'monthly') renderMonthly();
+            lucide.createIcons();
+        };
+
+        window.handleViewDateChange = function(newDate) {
+            if (!newDate) return;
+            selectedDate = newDate;
+            document.getElementById('entryDate').value = newDate;
+            renderDaily();
+        };
+
+        window.jumpToDate = function(dateStr) {
+            selectedDate = dateStr;
+            document.getElementById('entryDate').value = dateStr;
+            window.switchTab('daily');
+            renderDaily();
+        };
+
+        window.quickAdd = function(name, protein, category) {
+            const entry = {
+                name,
+                protein: Number(protein),
+                category,
+                date: selectedDate,
+                timestamp: Date.now()
+            };
+            saveEntry(entry);
+        };
+
+        window.handleEntrySubmit = function(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editEntryId').value;
+            const name = document.getElementById('foodName').value.trim();
+            const protein = parseFloat(document.getElementById('proteinGrams').value);
+            const category = document.getElementById('mealCategory').value;
+            const date = document.getElementById('entryDate').value;
+
+            if (!name || isNaN(protein) || protein <= 0 || !date) return;
+
+            const entry = {
+                name,
+                protein,
+                category,
+                date,
+                timestamp: Date.now()
+            };
+
+            saveEntry(entry, editId || null);
+            selectedDate = date;
+            window.cancelEdit();
+        };
+
+        window.startEdit = function(id) {
+            const entry = allEntries.find(e => e.id === id);
+            if (!entry) return;
+            document.getElementById('editEntryId').value = id;
+            document.getElementById('foodName').value = entry.name;
+            document.getElementById('proteinGrams').value = entry.protein;
+            document.getElementById('mealCategory').value = entry.category || 'Snack';
+            document.getElementById('entryDate').value = entry.date;
+            document.getElementById('formTitle').innerHTML = `<i data-lucide="pencil" class="w-4 h-4 text-amber-400"></i> Edit Entry`;
+            document.getElementById('submitBtn').innerHTML = `<i data-lucide="check" class="w-4 h-4"></i><span>Save Changes</span>`;
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+            lucide.createIcons();
+            document.getElementById('foodName').focus();
+        };
+
+        window.cancelEdit = function() {
+            document.getElementById('editEntryId').value = '';
+            document.getElementById('entryForm').reset();
+            document.getElementById('entryDate').value = selectedDate;
+            document.getElementById('formTitle').innerHTML = `<i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i> Add Protein Entry`;
+            document.getElementById('submitBtn').innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Log Protein</span>`;
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+            lucide.createIcons();
+        };
+
+        window.openGoalModal = function() {
+            document.getElementById('goalInput').value = dailyGoal;
+            document.getElementById('goalModal').classList.remove('hidden');
+            document.getElementById('goalModal').classList.add('flex');
+        };
+
+        window.closeGoalModal = function() {
+            document.getElementById('goalModal').classList.add('hidden');
+            document.getElementById('goalModal').classList.remove('flex');
+        };
+
+        window.setGoalPreset = function(val) {
+            document.getElementById('goalInput').value = val;
+        };
+
+        window.saveGoal = function() {
+            const val = parseInt(document.getElementById('goalInput').value, 10);
+            if (!isNaN(val) && val >= 10 && val <= 500) {
+                persistGoal(val);
+                window.closeGoalModal();
+            }
+        };
+
+        window.openDeleteModal = function(id) {
+            pendingDeleteId = id;
+            document.getElementById('deleteModal').classList.remove('hidden');
+            document.getElementById('deleteModal').classList.add('flex');
+        };
+
+        window.closeDeleteModal = function() {
+            pendingDeleteId = null;
+            document.getElementById('deleteModal').classList.add('hidden');
+            document.getElementById('deleteModal').classList.remove('flex');
+        };
+
+        window.confirmDelete = function() {
+            if (pendingDeleteId) removeEntry(pendingDeleteId);
+            window.closeDeleteModal();
+        };
+
+        window.shiftWeek = function(delta) {
+            weekOffset = delta === 0 ? 0 : weekOffset + delta;
+            renderWeekly();
+        };
+
+        window.handleMonthChange = function(val) {
+            if (!val) return;
+            selectedMonth = val;
+            renderMonthly();
+        };
+
+        window.shiftMonth = function(delta) {
+            const [y, m] = selectedMonth.split('-').map(Number);
+            const dt = new Date(y, m - 1 + delta, 1);
+            selectedMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+            renderMonthly();
+        };
+
+        window.sortTable = function(table, key) {
+            const state = tableSort[table];
+            if (state.key === key) {
+                state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+            } else {
+                state.key = key;
+                state.dir = 'desc';
+            }
+            if (table === 'weekly') renderWeekly();
+            if (table === 'monthly') renderMonthly();
+        };
+
+        window.exportCSV = function() {
+            if (allEntries.length === 0) {
+                showToast('No entries to export yet.');
+                return;
+            }
+            const headers = ['Date', 'Food/Meal Name', 'Protein (g)', 'Category', 'Timestamp'];
+            const sorted = [...allEntries].sort((a, b) => a.date.localeCompare(b.date));
+            const csvRows = [
+                headers.join(','),
+                ...sorted.map(e => [
+                    e.date,
+                    `"${String(e.name).replace(/"/g, '""')}"`,
+                    e.protein,
+                    e.category || 'Meal',
+                    e.timestamp ? new Date(e.timestamp).toISOString() : ''
+                ].join(','))
+            ];
+            const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `protein-tracker-${getTodayStr()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Exported CSV!');
+        };
+
+        // ---- Boot App ----
+        document.getElementById('entryDate').value = selectedDate;
+        document.getElementById('viewDatePicker').value = selectedDate;
+        renderAll();
+        lucide.createIcons();
+        initFirebase();
+    </script>
+</body>
+</html>
